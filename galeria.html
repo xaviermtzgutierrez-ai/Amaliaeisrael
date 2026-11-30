@@ -790,10 +790,10 @@
     GALLERY_MAX_BYTES: 10 * 1024 * 1024 * 1024,
     AUTO_REFRESH_MS: 45000,
     PAGE_SIZE: 18,
-    OPTIMIZE_MAX_DIM: 2000,
-    OPTIMIZE_JPEG_QUALITY: 0.82,
-    THUMB_MAX_DIM: 480,
-    THUMB_JPEG_QUALITY: 0.72
+    OPTIMIZE_MAX_DIM: 2200,
+    OPTIMIZE_JPEG_QUALITY: 0.88,
+    THUMB_MAX_DIM: 800,
+    THUMB_JPEG_QUALITY: 0.85
   });
 
   const urlParams = new URLSearchParams(window.location.search);
@@ -1265,6 +1265,10 @@
           item.status = 'ok';
           item.statusText = res.duplicate ? 'Ya existía (sin duplicar) ✓' : 'Guardada en Drive ✓';
         }
+        if (res.photo && !res.duplicate) {
+          galleryPhotos.unshift(res.photo);
+          renderGalleryGrid();
+        }
         successCount++;
       } catch (err) {
         item.status = 'err';
@@ -1297,8 +1301,7 @@
   }
 
   async function deletePhotoAsAdmin(photo, btnEl) {
-    if (!adminPinSession) return;
-    if (!window.confirm(`¿Eliminar "${photo.name || 'esta fotografía'}" como administrador? Se liberará su espacio y cuota.`)) return;
+    if (!window.confirm(`¿Deseas eliminar "${photo.name || 'esta fotografía'}" de la galería y de Google Drive?`)) return;
 
     clearGalleryError();
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = '…'; }
@@ -1310,14 +1313,24 @@
         origin: window.location.origin,
         familia: rawFamilyParam,
         fileId: photo.id,
-        adminPin: adminPinSession
+        adminPin: adminPinSession || ''
       }, 'KAAM_NIKTE_GALLERY_DELETE_RESPONSE', CONFIG.GALLERY_DELETE_TIMEOUT_MS);
 
-      showToast('Fotografía eliminada por el administrador.');
+      showToast('Fotografía eliminada de la galería y de Drive.');
       await loadGalleryPage(1, false);
     } catch (err) {
+      const msg = (err && err.message) ? err.message : 'No se pudo eliminar.';
+      if (/PIN|administrador/i.test(msg)) {
+        const pin = window.prompt('Esta galería requiere PIN de administrador para eliminar. Ingrésalo:');
+        if (pin && pin.trim()) {
+          adminPinSession = pin.trim();
+          sessionStorage.setItem('kaam_admin_pin', adminPinSession);
+          if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✕'; }
+          return deletePhotoAsAdmin(photo, btnEl);
+        }
+      }
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = '✕'; }
-      showGalleryError(err && err.message ? err.message : 'No se pudo eliminar.');
+      showGalleryError(msg);
     }
   }
 
@@ -1409,19 +1422,18 @@
       badge.textContent = (photo.collection === 'FAVORITAS') ? 'Favorita' : 'Recuerdo';
       frame.appendChild(badge);
 
-      // Botón de eliminar visible EXCLUSIVAMENTE en Modo Administrador
-      if (adminPinSession) {
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'mayan-photo-delete';
-        delBtn.textContent = '✕';
-        delBtn.title = 'Eliminar fotografía (Administrador)';
-        delBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deletePhotoAsAdmin(photo, delBtn);
-        });
-        frame.appendChild(delBtn);
-      }
+      // Botón para eliminar fotografía (elimina de la galería y de Google Drive)
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mayan-photo-delete';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Eliminar fotografía';
+      delBtn.setAttribute('aria-label', 'Eliminar fotografía');
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deletePhotoAsAdmin(photo, delBtn);
+      });
+      frame.appendChild(delBtn);
 
       const openHandler = () => openLightbox(idx);
       frame.addEventListener('click', openHandler);
@@ -1473,9 +1485,10 @@
 
     if (btnSelect && fileInput) btnSelect.addEventListener('click', () => fileInput.click());
     if (fileInput) {
-      fileInput.addEventListener('change', (e) => {
-        handleGalleryFilesSelected(e.target.files);
+      fileInput.addEventListener('change', async (e) => {
+        const selectedFiles = Array.from(e.target.files || []);
         e.target.value = '';
+        await handleGalleryFilesSelected(selectedFiles);
       });
     }
     if (btnUpload) btnUpload.addEventListener('click', () => processUploadQueue(false));

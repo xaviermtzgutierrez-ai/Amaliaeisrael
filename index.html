@@ -4569,6 +4569,18 @@
       inner.appendChild(img);
       frame.appendChild(inner);
 
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mayan-photo-delete';
+      delBtn.textContent = '✕';
+      delBtn.title = 'Eliminar fotografía';
+      delBtn.setAttribute('aria-label', 'Eliminar fotografía');
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deletePhotoFromDrive(photo, delBtn);
+      });
+      frame.appendChild(delBtn);
+
       const openHandler = () => openLightbox(idx);
       frame.addEventListener('click', openHandler);
       frame.addEventListener('keydown', (e) => {
@@ -4623,9 +4635,10 @@
 
     if (btnSelect && fileInput) btnSelect.addEventListener('click', () => fileInput.click());
     if (fileInput) {
-      fileInput.addEventListener('change', (e) => {
-        handleGalleryFilesSelected(e.target.files);
+      fileInput.addEventListener('change', async (e) => {
+        const selectedFiles = Array.from(e.target.files || []);
         e.target.value = '';
+        await handleGalleryFilesSelected(selectedFiles);
       });
     }
     if (btnUpload) btnUpload.addEventListener('click', startGalleryUploadQueue);
