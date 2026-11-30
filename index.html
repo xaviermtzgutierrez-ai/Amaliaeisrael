@@ -2259,7 +2259,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:10px;">
           <span class="section-pretitle" style="margin-bottom:0;" id="gallery-count-label">Álbum de recuerdos</span>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="galeria.html" class="btn btn-outline-gold gallery-btn-compact" style="padding:7px 14px; font-size:11px;">
+            <a id="link-open-dedicated-gallery" href="galeria.html" class="btn btn-outline-gold gallery-btn-compact" style="padding:7px 14px; font-size:11px;">
               Abrir galería dedicada
             </a>
             <button type="button" id="btn-gallery-refresh" class="btn btn-outline-gold gallery-btn-compact" style="padding:7px 14px; font-size:11px;">
@@ -4251,7 +4251,9 @@
         action: 'upload_photo',
         requestId: requestId,
         origin: window.location.origin,
-        familia: guestName || (document.getElementById('rsvp-name') && document.getElementById('rsvp-name').value.trim()) || CONFIG.DEFAULT_GUEST,
+        collection: 'RECUERDOS',
+        uploadKey: item.uploadKey || requestId,
+        familia: guestName || (document.getElementById('rsvp-name') && document.getElementById('rsvp-name').value.trim()) || '',
         fileName: item.file.name,
         mimeType: item.realMime || item.file.type,
         fileData: dataUrl
@@ -4567,18 +4569,6 @@
       inner.appendChild(img);
       frame.appendChild(inner);
 
-      const delBtn = document.createElement('button');
-      delBtn.type = 'button';
-      delBtn.className = 'mayan-photo-delete';
-      delBtn.textContent = '✕';
-      delBtn.title = 'Eliminar fotografía';
-      delBtn.setAttribute('aria-label', 'Eliminar fotografía');
-      delBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        deletePhotoFromDrive(photo, delBtn);
-      });
-      frame.appendChild(delBtn);
-
       const openHandler = () => openLightbox(idx);
       frame.addEventListener('click', openHandler);
       frame.addEventListener('keydown', (e) => {
@@ -4625,6 +4615,11 @@
     const lbClose     = document.getElementById('lightbox-close');
     const lbPrev      = document.getElementById('lightbox-prev');
     const lbNext      = document.getElementById('lightbox-next');
+
+    const dedicatedLink = document.getElementById('link-open-dedicated-gallery');
+    if (dedicatedLink && window.location.search) {
+      dedicatedLink.href = 'galeria.html' + window.location.search;
+    }
 
     if (btnSelect && fileInput) btnSelect.addEventListener('click', () => fileInput.click());
     if (fileInput) {
